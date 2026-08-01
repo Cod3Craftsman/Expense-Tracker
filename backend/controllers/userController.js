@@ -7,7 +7,7 @@ const JWT_SECRET = "your_jwt_secret_here";
 const TOKEN_EXPIRES = "24h";
 
 const createToken = (userId) => {
-  jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: TOKEN_EXPIRES });
+  return jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: TOKEN_EXPIRES });
 };
 
 // REGISTER A USER
@@ -169,6 +169,43 @@ export async function updateProfile(req, res) {
   }
 }
 
-
-
 // CHANGE USER PASSWORD
+export async function updatePassword(req, res) {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword || newPassword.length < 8) {
+    return res.status(400).json({
+      success: false,
+      message: "Password invalid or too short.",
+    });
+  }
+
+  try {
+    const user = await User.findById(req.user.id).select("password");
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const match = await bcrypt.compare(currentPassword, user.password);
+    if (!match) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return res.json({
+      success: true,
+      message: "Password changed successfully.",
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Server Error",
+    });
+  }
+}
